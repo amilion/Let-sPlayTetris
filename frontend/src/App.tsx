@@ -1,6 +1,6 @@
-import { useReducer, useEffect, useState } from "react";
+import { useReducer, useEffect } from "react";
 import './App.css'
-import { TETROMINOES, type TetrominoName } from './game/tetrominoes';
+import { TETROMINOES, rotateClockwise, type TetrominoName } from './game/tetrominoes';
 
 const BOARD_WIDTH      = 10;
 const BOARD_HEIGHT     = 20;
@@ -21,6 +21,7 @@ type GameState = {
 };
 
 type GameAction = | { type : "MOVE"; rowDelta : number, columnDelta : number }
+                  | { type : "ROTATE" }
                   | { type : "TICK" }
                   | { type : "RESTART" };
 
@@ -67,6 +68,35 @@ const isValidPosition = (
   return true;
 }
 
+const tryRotatePiece = (
+  board: Board,
+  piece: ActivePiece
+): ActivePiece => {
+  const rotatedShape = rotateClockwise(piece.shape);
+  const horizontalOffsets = [0, -1, 1, -2, 2];
+
+  for (const columnOffset of horizontalOffsets) {
+    const nextColumn = piece.column + columnOffset;
+
+    if (
+      isValidPosition(
+        board,
+        rotatedShape,
+        piece.row,
+        nextColumn
+      )
+    ) {
+      return {
+        ...piece,
+        shape: rotatedShape,
+        column: nextColumn,
+      };
+    }
+  }
+
+  return piece;
+};
+
 const lockPiece = (
   board: Board,
   activePiece: ActivePiece
@@ -102,6 +132,16 @@ const gameReducer = (
 ): GameState => {
   if (action.type === "RESTART") {
     return createInitialState();
+  }
+
+  if (action.type === "ROTATE") {
+    return {
+      ...state,
+      activePiece: tryRotatePiece(
+        state.board,
+        state.activePiece
+      ),
+    };
   }
 
   if (state.gameOver) {
@@ -225,6 +265,13 @@ function App() {
             columnDelta: 0,
           });
           break;
+        
+        case "ArrowUp": 
+          event.preventDefault();
+          dispatch({
+            type : "ROTATE"
+          });
+          break;
       }
     };
 
@@ -262,7 +309,7 @@ function App() {
       <h1>Tetris</h1>
 
       <p className="instructions">
-        Use ← → to move and ↓ to move down
+        Use ← → to move, ↑ to rotate, and ↓ to move down
       </p>
 
       {state.gameOver && (

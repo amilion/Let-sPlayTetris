@@ -45,3 +45,10 @@ export const TETROMINOES: Record<TetrominoName, TetrominoShape> = {
     [0, 0, 0],
   ],
 };
+
+export const rotateClockwise = (
+  shape : TetrominoShape
+) : TetrominoShape => 
+  shape[0].map((_, columnIndex) => 
+    shape.map((row) => row[columnIndex]).reverse()
+);
