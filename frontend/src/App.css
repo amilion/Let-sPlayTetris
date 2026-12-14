@@ -82,3 +82,14 @@ h1 {
 .game-over button:hover {
   background: #93c5fd;
 }
+
+.game-status {
+  display: flex;
+  gap: 20px;
+  color: #d1d5db;
+  font-weight: 700;
+}
+
+.game-status p {
+  margin: 0;
+}

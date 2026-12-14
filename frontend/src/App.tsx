@@ -15,9 +15,11 @@ type ActivePiece = {
 };
 
 type GameState = {
-  board       : Board;
-  activePiece : ActivePiece;
-  gameOver    : Boolean;
+  board        : Board;
+  activePiece  : ActivePiece;
+  gameOver     : Boolean;
+  score        : number;
+  clearedLines : number;
 };
 
 type GameAction = | { type : "MOVE"; rowDelta : number, columnDelta : number }
@@ -38,6 +40,8 @@ const createInitialState = () : GameState => ({
   board       : createEmptyBoard(),
   activePiece : createPiece(),
   gameOver    : false,
+  score: 0,
+  clearedLines: 0,
 }) 
 
 const isValidPosition = (
@@ -95,6 +99,32 @@ const tryRotatePiece = (
   }
 
   return piece;
+};
+
+const clearCompletedLines = (
+  board : Board
+) : {board : Board; clearedLines : number} => {
+  const incompleteRows = board.filter((row) => 
+    row.some((cell) => cell === 0)
+  );
+
+  const clearedLines = BOARD_HEIGHT - incompleteRows.length;
+
+  const emptyRows = Array.from(
+    { length : clearedLines },
+    () => 
+      Array.from({ length : BOARD_WIDTH }, () => 0)
+  );
+
+  return {
+    board : [...emptyRows, ...incompleteRows],
+    clearedLines,
+  };
+};
+
+const calculateLineScore = (clearedLines: number): number => {
+  const pointsByLineCount = [0, 100, 300, 500, 800];
+  return pointsByLineCount[clearedLines] ?? 0;
 };
 
 const lockPiece = (
@@ -198,17 +228,23 @@ const gameReducer = (
       state.activePiece
     );
 
+    const lineResult = clearCompletedLines(lockedBoard);
     const nextPiece = createPiece();
 
     return {
-      board: lockedBoard,
+      board: lineResult.board,
       activePiece: nextPiece,
       gameOver: !isValidPosition(
-        lockedBoard,
+        lineResult.board,
         nextPiece.shape,
         nextPiece.row,
         nextPiece.column
       ),
+      score:
+        state.score +
+        calculateLineScore(lineResult.clearedLines),
+      clearedLines:
+        state.clearedLines + lineResult.clearedLines,
     };
   }
 
@@ -311,6 +347,11 @@ function App() {
       <p className="instructions">
         Use ← → to move, ↑ to rotate, and ↓ to move down
       </p>
+
+      <div className="game-status">
+        <p>Score: {state.score}</p>
+        <p>Lines: {state.clearedLines}</p>
+      </div>
 
       {state.gameOver && (
         <div className="game-over">
