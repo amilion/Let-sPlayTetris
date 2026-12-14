@@ -1,6 +1,11 @@
 import { useReducer, useEffect } from "react";
 import './App.css'
-import { TETROMINOES, rotateClockwise, type TetrominoName } from './game/tetrominoes';
+import {
+  TETROMINOES,
+  createShuffledBag,
+  rotateClockwise,
+  type TetrominoName,
+} from "./game/tetrominoes";
 
 const BOARD_WIDTH      = 10;
 const BOARD_HEIGHT     = 20;
@@ -15,11 +20,13 @@ type ActivePiece = {
 };
 
 type GameState = {
-  board        : Board;
-  activePiece  : ActivePiece;
-  gameOver     : Boolean;
-  score        : number;
-  clearedLines : number;
+  board: Board;
+  activePiece: ActivePiece;
+  nextPiece: ActivePiece;
+  bag: TetrominoName[];
+  gameOver: boolean;
+  score: number;
+  clearedLines: number;
 };
 
 type GameAction = | { type : "MOVE"; rowDelta : number, columnDelta : number }
@@ -30,19 +37,37 @@ type GameAction = | { type : "MOVE"; rowDelta : number, columnDelta : number }
 const createEmptyBoard = (): Board => 
   Array.from({length: BOARD_HEIGHT}, () => Array.from({length : BOARD_WIDTH}, () => 0));
 
-const createPiece = (name : TetrominoName = "T") : ActivePiece => ({
-  shape  : TETROMINOES[name],
-  row    : 0,
-  column : 3,
-}); 
+const createPiece = (name: TetrominoName): ActivePiece => ({
+  shape: TETROMINOES[name],
+  row: 0,
+  column: 3,
+});
 
-const createInitialState = () : GameState => ({
-  board       : createEmptyBoard(),
-  activePiece : createPiece(),
-  gameOver    : false,
-  score: 0,
-  clearedLines: 0,
-}) 
+const createInitialState = (): GameState => {
+  const bag = createShuffledBag();
+  const firstPieceName = bag.pop();
+
+  if (!firstPieceName) {
+    throw new Error("Unable to create the initial tetromino");
+  }
+
+  const nextPieceName =
+    bag.pop() ?? createShuffledBag().pop();
+
+  if (!nextPieceName) {
+    throw "Unable to create the next tetromino";
+  }
+
+  return {
+    board: createEmptyBoard(),
+    activePiece: createPiece(firstPieceName),
+    nextPiece: createPiece(nextPieceName),
+    bag,
+    gameOver: false,
+    score: 0,
+    clearedLines: 0,
+  };
+};
 
 const isValidPosition = (
   board : Board,
@@ -119,6 +144,30 @@ const clearCompletedLines = (
   return {
     board : [...emptyRows, ...incompleteRows],
     clearedLines,
+  };
+};
+
+const getNextPieceAndBag = (
+  bag: TetrominoName[]
+): {
+  piece: ActivePiece;
+  bag: TetrominoName[];
+} => {
+  let availableBag = [...bag];
+
+  if (availableBag.length === 0) {
+    availableBag = createShuffledBag();
+  }
+
+  const pieceName = availableBag.pop();
+
+  if (!pieceName) {
+    throw new Error("Unable to generate the next tetromino");
+  }
+
+  return {
+    piece: createPiece(pieceName),
+    bag: availableBag,
   };
 };
 
@@ -229,11 +278,14 @@ const gameReducer = (
     );
 
     const lineResult = clearCompletedLines(lockedBoard);
-    const nextPiece = createPiece();
+    const generatedNextPiece = getNextPieceAndBag(state.bag);
+    const nextPiece = state.nextPiece;
 
     return {
       board: lineResult.board,
       activePiece: nextPiece,
+      nextPiece: generatedNextPiece.piece,
+      bag: generatedNextPiece.bag,
       gameOver: !isValidPosition(
         lineResult.board,
         nextPiece.shape,
@@ -348,11 +400,6 @@ function App() {
         Use ← → to move, ↑ to rotate, and ↓ to move down
       </p>
 
-      <div className="game-status">
-        <p>Score: {state.score}</p>
-        <p>Lines: {state.clearedLines}</p>
-      </div>
-
       {state.gameOver && (
         <div className="game-over">
           <p>Game over</p>
@@ -364,19 +411,63 @@ function App() {
           </button>
         </div>
       )}
+      <div className="game-layout">
+        <div
+          className="game-board"
+          aria-label="Tetris game board"
+        >
+          {displayBoard.flat().map((cell, index) => (
+            <div
+              key={index}
+              className={`game-cell ${cell ? "occupied" : ""}`}
+            />
+          ))}
+        </div>
 
-      <div
-        className="game-board"
-        aria-label="Tetris game board"
-      >
-        {displayBoard.flat().map((cell, index) => (
-          <div
-            key={index}
-            className={`game-cell ${
-              cell ? "occupied" : ""
-            }`}
-          />
-        ))}
+        <aside className="game-sidebar">
+          <div className="game-status">
+            <p>Score: {state.score}</p>
+            <p>Lines: {state.clearedLines}</p>
+          </div>
+
+          <div className="next-piece-panel">
+            <p>Next piece</p>
+            <div
+              className="next-piece-grid"
+              aria-label="Next tetromino"
+            >
+              {Array.from({ length: 16 }, (_, index) => {
+                const row = Math.floor(index / 4);
+                const column = index % 4;
+
+                const shapeRow =
+                  row - Math.floor((4 - state.nextPiece.shape.length) / 2);
+
+                const shapeColumn =
+                  column -
+                  Math.floor(
+                    (4 - state.nextPiece.shape[0].length) / 2
+                  );
+
+                const occupied =
+                  shapeRow >= 0 &&
+                  shapeRow < state.nextPiece.shape.length &&
+                  shapeColumn >= 0 &&
+                  shapeColumn < state.nextPiece.shape[0].length &&
+                  state.nextPiece.shape[shapeRow][shapeColumn] === 1;
+
+                return (
+                  <div
+                    key={index}
+                    className={`preview-cell ${
+                      occupied ? "occupied" : ""
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </aside>
       </div>
     </main>
   );
