@@ -56,3 +56,29 @@ h1 {
   color: #d1d5db;
   font-size: 0.95rem;
 }
+
+.game-over {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fca5a5;
+}
+
+.game-over p {
+  margin: 0;
+  font-weight: 700;
+}
+
+.game-over button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: #60a5fa;
+  color: #111827;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.game-over button:hover {
+  background: #93c5fd;
+}
